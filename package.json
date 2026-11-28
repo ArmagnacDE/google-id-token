@@ -1,0 +1,29 @@
+{
+  "name": "google-id-token",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Google-ID-Tokens prüfen ohne Fremd-Abhängigkeiten: Signatur gegen Googles Schlüssel (JWKS), iss, aud, exp/iat, E-Mail und hd-Regel für Workspace-Domains; dazu ein Test-Aussteller mit echten RS256-Signaturen.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./test-issuer": "./test/helpers/google-token.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/",
+    "test/helpers/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArmagnacDE/google-id-token.git"
+  }
+}
