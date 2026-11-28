@@ -56,9 +56,9 @@ try {
 Fehlercodes: `malformed`, `alg`, `kid`, `signature`, `iss`, `aud`, `expired`, `iat`, `sub`, `email`,
 `email-unverified`, `email-mismatch`, `hd`, `config`, `keys-unavailable`.
 
-### hd-Regeln (Pflicht, genau eine)
+### hd-Regeln (Pflicht, eine davon)
 
-Die Domain gibt immer der Aufrufer vor; im Paket ist keine fest eingebaut.
+Die Domain gibt immer der Aufrufer vor; im Paket ist keine fest eingebaut. Sind beide gesetzt, gilt `domain`.
 
 - `domain: 'example.com'`: nur Workspace-Konten genau dieser Domain. `hd` muss die Domain sein **und** die Adresse
   muss genau auf `@example.com` liegen (nicht `@mail.example.com`, nicht `@evilexample.com`).
@@ -90,7 +90,7 @@ Nach Googles Liste (https://developers.google.com/identity/openid-connect/openid
 | Signatur mit Googles Schlüssel | Form (drei Teile, base64url, höchstens 8 KiB), `alg` genau `RS256`, `kid` Pflicht, `crypto.verify` gegen das JWKS. Schlüssel nach `Cache-Control` zwischengespeichert; eine unbekannte `kid` lädt höchstens einmal je Minute nach; scheitert das Laden, gelten alte Schlüssel höchstens 24 h über ihre Frist, danach `keys-unavailable` (fail closed). |
 | `iss` | genau `https://accounts.google.com` oder `accounts.google.com` |
 | `aud` = eigene Client-ID | strikte Gleichheit (keine Liste, kein Präfix, keine andere Schreibweise); `azp` allein genügt nicht |
-| `exp` nicht vorbei | endliche ganze Zahl, höchstens 60 s Toleranz (`skewS`); dazu `iat` endliche ganze Zahl und nicht in der Zukunft |
+| `exp` nicht vorbei | sichere ganze Zahl (`Number.isSafeInteger`), abgelaufen erst nach der Toleranz `skewS` (Standard 60 s); dazu `iat` sichere ganze Zahl und höchstens `skewS` in der Zukunft |
 | `hd` bei Workspace-Beschränkung | s. hd-Regeln; dazu `sub` Pflicht, `email_verified === true` und Adresse = die vom Proxy gemeldete (`email`, Groß-/Kleinschreibung egal) |
 
 ## Versionierung
@@ -103,7 +103,7 @@ eine neue Version mit Review und wird in jeder App per PR (Tag-Wechsel) übernom
 
 v1.0.0 (gegenüber `ArmagnacDE/shipping@2bd771a3`):
 
-- **Härtung:** `exp` und `iat` müssen endliche ganze Zahlen sein (`Number.isSafeInteger`). Vorher galt jede Zahl: JSON
+- **Härtung:** `exp` und `iat` müssen sichere ganze Zahlen sein (`Number.isSafeInteger`, also endlich und ohne Nachkommastellen). Vorher galt jede Zahl: JSON
   `1e309` wird beim Parsen zu `Infinity`, ein so signiertes Token liefe nie ab; `NaN` bestünde jeden Vergleich. Ohne
   Googles Signatur nicht ausnutzbar. Fehlercodes unverändert (`expired`, `iat`).
 - **Test-Aussteller:** `testIssuer(kid, { domain, email })` wählt Domain und Adresse; Standardwerte neutral

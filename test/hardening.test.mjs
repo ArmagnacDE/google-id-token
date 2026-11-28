@@ -40,6 +40,12 @@ test('exp: signiertes 1e309 (Infinity), 1e20 (keine sichere ganze Zahl) und Bruc
 test('iat: signiertes -1e309 (−Infinity) und Bruchzahl werden abgelehnt', async () => {
   await code(verifyGoogleIdToken(rawToken({ iat: '-1e309' }), opts), 'iat');
   await code(verifyGoogleIdToken(rawToken({ iat: String(NOW - 10.5) }), opts), 'iat');
+  await code(verifyGoogleIdToken(rawToken({ iat: '-9007199254740993' }), opts), 'iat'); // unter MIN_SAFE_INTEGER
+});
+
+test('Toleranz unverändert: iat genau skewS in der Zukunft gilt, eine Sekunde mehr nicht', async () => {
+  assert.ok(await verifyGoogleIdToken(rawToken({ iat: String(NOW + 60) }), opts));
+  await code(verifyGoogleIdToken(rawToken({ iat: String(NOW + 61) }), opts), 'iat');
 });
 
 test('checkClaims: NaN und Infinity in exp oder iat werden abgelehnt', () => {
