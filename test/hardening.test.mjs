@@ -63,3 +63,22 @@ test('Domain ist Parameter: Token einer Domain besteht nur mit genau dieser Doma
   assert.equal((await verifyGoogleIdToken(org.token({}, { nowMs: NOW_MS }), o('example.org'))).hd, 'example.org');
   await code(verifyGoogleIdToken(org.token({}, { nowMs: NOW_MS }), o('example.com')), 'hd');
 });
+
+test('Konfiguration fail-closed: nowMs und skewS nur als endliche Zahl, sonst config', () => {
+  const c = { iss: 'https://accounts.google.com', aud: TEST_CLIENT_ID, sub: '5', email: TEST_EMAIL, email_verified: true,
+    hd: TEST_DOMAIN, iat: NOW - 10, exp: NOW - 100 };
+  const o = (over) => ({ clientId: TEST_CLIENT_ID, email: TEST_EMAIL, domain: TEST_DOMAIN, nowMs: NOW_MS, ...over });
+  for (const nowMs of [NaN, Infinity, '1795880000000', null]) assert.throws(() => checkClaims(c, o({ nowMs })), (e) => e.code === 'config', String(nowMs));
+  // skewS als Text würde zur String-Verkettung (exp + '60') und ließe ein abgelaufenes Token durch
+  for (const skewS of ['60', NaN, Infinity, -1]) assert.throws(() => checkClaims(c, o({ skewS })), (e) => e.code === 'config', String(skewS));
+  assert.throws(() => checkClaims(c, o({ skewS: 0 })), (e) => e.code === 'expired', 'skewS 0 bleibt erlaubt');
+});
+
+test('workspaceDomains: Einträge wie domain geprüft, leere Liste ist ein Konfigurationsfehler', () => {
+  const c = { iss: 'https://accounts.google.com', aud: TEST_CLIENT_ID, sub: '5', email: TEST_EMAIL, email_verified: true,
+    iat: NOW - 10, exp: NOW + 600 };
+  const o = (workspaceDomains) => ({ clientId: TEST_CLIENT_ID, email: TEST_EMAIL, workspaceDomains, nowMs: NOW_MS });
+  // ' example.com' mit Leerzeichen hätte die hd-Pflicht für @example.com still aufgehoben
+  for (const list of [[], [' example.com'], ['example'], [''], [42]]) assert.throws(() => checkClaims(c, o(list)), (e) => e.code === 'config', JSON.stringify(list));
+  assert.throws(() => checkClaims(c, o(['EXAMPLE.COM'])), (e) => e.code === 'hd', 'Großschreibung bleibt erlaubt, Regel greift');
+});

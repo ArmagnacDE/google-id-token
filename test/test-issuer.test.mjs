@@ -22,3 +22,9 @@ test('Domain und Adresse je Aussteller wählbar; das Token besteht die Prüfung 
   const who = await verifyGoogleIdToken(iss.token(), { keys: testKeys(iss), clientId: TEST_CLIENT_ID, email: 'anna@example.org', domain: 'example.org' });
   assert.deepEqual(who, { sub: '1000001', email: 'anna@example.org', hd: 'example.org' });
 });
+
+test('nur domain angegeben: Standardadresse liegt auf dieser Domain, Token ist gültig', async () => {
+  const iss = testIssuer('k-dom', { domain: 'example.org' });
+  assert.equal(decodeIdToken(iss.token()).claims.email, 'user@example.org');
+  assert.ok(await verifyGoogleIdToken(iss.token(), { keys: testKeys(iss), clientId: TEST_CLIENT_ID, email: 'user@example.org', domain: 'example.org' }));
+});

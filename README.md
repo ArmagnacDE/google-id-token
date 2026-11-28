@@ -65,7 +65,8 @@ Die Domain gibt immer der Aufrufer vor; im Paket ist keine fest eingebaut. Sind 
 - `workspaceDomains: ['example.com']`: auch Konten ohne Workspace (z. B. Freelancer mit `@gmail.com`). Für Adressen auf
   den genannten Domains ist `hd` Pflicht; ist `hd` gesetzt, muss es zur Domain der Adresse passen.
 
-Ohne eine der beiden Regeln wirft die Prüfung `config`.
+Ohne eine der beiden Regeln wirft die Prüfung `config`, ebenso bei ungültiger Domain, leerer oder ungültiger
+`workspaceDomains`-Liste, `nowMs` ohne endliche Zahl und `skewS` ohne endliche Zahl ≥ 0.
 
 ### Test-Aussteller: `google-id-token/test-issuer`
 
@@ -79,7 +80,7 @@ const token = iss.token({ exp: 0 }, { header: { alg: 'none' } }); // Claims und 
 
 Jeder Aufruf von `testIssuer` erzeugt ein frisches RSA-Schlüsselpaar; im Repo liegen keine Schlüssel und keine Tokens.
 Standardwerte: `TEST_CLIENT_ID` (erfundene Client-ID), `TEST_DOMAIN` = `example.com`, `TEST_EMAIL` =
-`user@example.com`. Nie im Dienst verwenden.
+`user@example.com`; mit nur `domain` ist die Adresse `user@<domain>`. Nie im Dienst verwenden.
 
 ## Was geprüft wird
 
@@ -106,6 +107,9 @@ v1.0.0 (gegenüber `ArmagnacDE/shipping@2bd771a3`):
 - **Härtung:** `exp` und `iat` müssen sichere ganze Zahlen sein (`Number.isSafeInteger`, also endlich und ohne Nachkommastellen). Vorher galt jede Zahl: JSON
   `1e309` wird beim Parsen zu `Infinity`, ein so signiertes Token liefe nie ab; `NaN` bestünde jeden Vergleich. Ohne
   Googles Signatur nicht ausnutzbar. Fehlercodes unverändert (`expired`, `iat`).
+- **Optionen fail-closed:** `nowMs` und `skewS` müssen endliche Zahlen sein (`skewS` ≥ 0), Einträge in `workspaceDomains`
+  gültige Domains und die Liste nicht leer, sonst `config`. Vorher ließen `nowMs: NaN` oder `skewS: '60'` (Text)
+  abgelaufene Tokens durch, und ein Eintrag `' example.com'` hob die hd-Pflicht still auf. Kein Aufrufer war betroffen.
 - **Test-Aussteller:** `testIssuer(kid, { domain, email })` wählt Domain und Adresse; Standardwerte neutral
   (`example.com`, neuer Export `TEST_EMAIL`). Wer bisher die Standardwerte der Vorlage nutzte, gibt seine Domain und
   Adresse jetzt mit.

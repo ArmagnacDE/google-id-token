@@ -12,9 +12,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 /**
  * Schlüsselpaar mit kid; `jwks` wie unter https://www.googleapis.com/oauth2/v3/certs.
- * `domain` und `email` sind die Standardwerte für `hd` und `email` in jedem Token dieses Ausstellers.
+ * `domain` und `email` sind die Standardwerte für `hd` und `email` in jedem Token dieses Ausstellers
+ * (ohne `email`: `user@<domain>`).
  */
-export function testIssuer(kid = 'test-key-1', { domain = TEST_DOMAIN, email = TEST_EMAIL } = {}) {
+export function testIssuer(kid = 'test-key-1', { domain = TEST_DOMAIN, email = domain === TEST_DOMAIN ? TEST_EMAIL : `user@${domain}` } = {}) {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' };
   return {

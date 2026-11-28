@@ -72,6 +72,9 @@ const domainOf = (email) => String(email).slice(String(email).lastIndexOf('@') +
 export function checkClaims(claims, { clientId, email, domain = null, workspaceDomains = null, nowMs = Date.now(), skewS = DEFAULT_SKEW_S } = {}) {
   if (typeof clientId !== 'string' || !clientId) fail('config', 'Client-ID fehlt');
   if (domain === null && !Array.isArray(workspaceDomains)) fail('config', 'hd-Regel fehlt (domain oder workspaceDomains)');
+  // Optionen des Aufrufers fail-closed: NaN als Uhrzeit oder '60' als Toleranz (String-Verkettung) ließen abgelaufene Tokens durch.
+  if (!Number.isFinite(nowMs)) fail('config', 'nowMs ungültig');
+  if (!Number.isFinite(skewS) || skewS < 0) fail('config', 'skewS ungültig');
   if (!GOOGLE_ISSUERS.includes(claims.iss)) fail('iss', 'Aussteller ist nicht Google');
   if (claims.aud !== clientId) fail('aud', 'Token gehört zu einer anderen Anwendung');
   const now = nowMs / 1000;
@@ -90,7 +93,9 @@ export function checkClaims(claims, { clientId, email, domain = null, workspaceD
     if (hd !== d) fail('hd', `Kein Workspace-Konto von ${d}`);
     if (domainOf(mail) !== d) fail('hd', `Adresse nicht auf @${d}`);
   } else {
-    const list = workspaceDomains.map((x) => String(x).toLowerCase());
+    // Einträge wie domain: ' example.com' (Leerzeichen) hätte die hd-Pflicht für @example.com still aufgehoben.
+    if (!workspaceDomains.length || !workspaceDomains.every((x) => typeof x === 'string' && DOMAIN_RE.test(x.toLowerCase()))) fail('config', 'workspaceDomains ungültig');
+    const list = workspaceDomains.map((x) => x.toLowerCase());
     const dom = domainOf(mail);
     if (list.includes(dom) && hd !== dom) fail('hd', `Adresse auf @${dom} ohne Workspace-Konto`);
     if (hd !== null && hd !== dom) fail('hd', 'Workspace-Domain passt nicht zur Adresse');
