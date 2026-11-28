@@ -75,8 +75,9 @@ export function checkClaims(claims, { clientId, email, domain = null, workspaceD
   if (!GOOGLE_ISSUERS.includes(claims.iss)) fail('iss', 'Aussteller ist nicht Google');
   if (claims.aud !== clientId) fail('aud', 'Token gehört zu einer anderen Anwendung');
   const now = nowMs / 1000;
-  if (typeof claims.exp !== 'number' || now > claims.exp + skewS) fail('expired', 'Token abgelaufen');
-  if (typeof claims.iat !== 'number' || claims.iat > now + skewS) fail('iat', 'Token aus der Zukunft');
+  // Nur endliche ganze Zahlen: JSON 1e309 wird zu Infinity, NaN bestünde jeden Vergleich (Härtung v1.0.0).
+  if (!Number.isSafeInteger(claims.exp) || now > claims.exp + skewS) fail('expired', 'Token abgelaufen');
+  if (!Number.isSafeInteger(claims.iat) || claims.iat > now + skewS) fail('iat', 'Token aus der Zukunft');
   if (typeof claims.sub !== 'string' || !claims.sub || claims.sub.length > 255) fail('sub', 'sub fehlt');
   if (typeof claims.email !== 'string' || !claims.email.includes('@') || claims.email.length > 254) fail('email', 'E-Mail fehlt');
   if (claims.email_verified !== true) fail('email-unverified', 'E-Mail nicht bestätigt');

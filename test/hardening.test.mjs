@@ -1,0 +1,59 @@
+// Härtung v1.0.0 gegenüber der Vorlage: `exp` und `iat` müssen endliche ganze Zahlen sein (Number.isSafeInteger).
+// Vorher galt jede JavaScript-Zahl: JSON `1e309` wird beim Parsen zu Infinity und ein so signiertes Token liefe nie ab,
+// `-1e309` (−Infinity) als `iat` bestünde „nicht aus der Zukunft“, NaN bestünde beide Vergleiche. Ohne Googles Signatur
+// nicht ausnutzbar, aber die Prüfung soll nicht vom Aussteller abhängen. Die Fehlercodes bleiben `expired` und `iat`.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sign } from 'node:crypto';
+import { verifyGoogleIdToken, checkClaims, IdTokenError } from '../src/index.js';
+import { testIssuer, testKeys, TEST_CLIENT_ID, TEST_DOMAIN, TEST_EMAIL } from './helpers/google-token.mjs';
+
+const NOW_MS = Date.UTC(2026, 10, 28, 12, 0, 0);
+const NOW = NOW_MS / 1000;
+const iss = testIssuer('kid-hardening');
+const keys = testKeys(iss, { clock: () => NOW_MS });
+const opts = { keys, clientId: TEST_CLIENT_ID, email: TEST_EMAIL, domain: TEST_DOMAIN, nowMs: NOW_MS };
+const b64 = (s) => Buffer.from(s).toString('base64url');
+
+/** Signiertes Token mit wörtlichem JSON für exp und iat (JSON.stringify kann Infinity nicht ausdrücken). */
+function rawToken({ exp = String(NOW + 600), iat = String(NOW - 10) } = {}) {
+  const body = `{"iss":"https://accounts.google.com","aud":"${TEST_CLIENT_ID}","sub":"1000001","email":"${TEST_EMAIL}",`
+    + `"email_verified":true,"hd":"${TEST_DOMAIN}","iat":${iat},"exp":${exp}}`;
+  const input = `${b64(JSON.stringify({ alg: 'RS256', kid: iss.kid, typ: 'JWT' }))}.${b64(body)}`;
+  return `${input}.${sign('RSA-SHA256', Buffer.from(input), iss.privateKey).toString('base64url')}`;
+}
+const code = async (p, c) => {
+  await assert.rejects(p, (e) => { assert.ok(e instanceof IdTokenError, e.message); assert.equal(e.code, c, e.message); return true; });
+};
+
+test('Gegenprobe: wörtlich gebautes Token mit ganzen Zahlen ist gültig', async () => {
+  assert.equal((await verifyGoogleIdToken(rawToken(), opts)).email, TEST_EMAIL);
+});
+
+test('exp: signiertes 1e309 (Infinity), 1e20 (keine sichere ganze Zahl) und Bruchzahl werden abgelehnt', async () => {
+  await code(verifyGoogleIdToken(rawToken({ exp: '1e309' }), opts), 'expired');
+  await code(verifyGoogleIdToken(rawToken({ exp: '1e20' }), opts), 'expired');
+  await code(verifyGoogleIdToken(rawToken({ exp: String(NOW + 600.5) }), opts), 'expired');
+});
+
+test('iat: signiertes -1e309 (−Infinity) und Bruchzahl werden abgelehnt', async () => {
+  await code(verifyGoogleIdToken(rawToken({ iat: '-1e309' }), opts), 'iat');
+  await code(verifyGoogleIdToken(rawToken({ iat: String(NOW - 10.5) }), opts), 'iat');
+});
+
+test('checkClaims: NaN und Infinity in exp oder iat werden abgelehnt', () => {
+  const c = (over) => ({ iss: 'https://accounts.google.com', aud: TEST_CLIENT_ID, sub: '5', email: TEST_EMAIL, email_verified: true,
+    hd: TEST_DOMAIN, iat: NOW - 10, exp: NOW + 600, ...over });
+  const o = { clientId: TEST_CLIENT_ID, email: TEST_EMAIL, domain: TEST_DOMAIN, nowMs: NOW_MS };
+  for (const exp of [NaN, Infinity]) assert.throws(() => checkClaims(c({ exp }), o), (e) => e.code === 'expired', String(exp));
+  for (const iat of [NaN, -Infinity]) assert.throws(() => checkClaims(c({ iat }), o), (e) => e.code === 'iat', String(iat));
+});
+
+test('Domain ist Parameter: Token einer Domain besteht nur mit genau dieser Domain', async () => {
+  const org = testIssuer('kid-org', { domain: 'example.org', email: 'anna@example.org' });
+  const k = testKeys(org, { clock: () => NOW_MS });
+  const o = (domain) => ({ keys: k, clientId: TEST_CLIENT_ID, email: 'anna@example.org', domain, nowMs: NOW_MS });
+  assert.equal((await verifyGoogleIdToken(org.token({}, { nowMs: NOW_MS }), o('example.org'))).hd, 'example.org');
+  await code(verifyGoogleIdToken(org.token({}, { nowMs: NOW_MS }), o('example.com')), 'hd');
+});
