@@ -94,8 +94,9 @@ export function checkClaims(claims, { clientId, email, domain = null, workspaceD
     if (domainOf(mail) !== d) fail('hd', `Adresse nicht auf @${d}`);
   } else {
     // Einträge wie domain: ' example.com' (Leerzeichen) hätte die hd-Pflicht für @example.com still aufgehoben.
-    if (!workspaceDomains.length || !workspaceDomains.every((x) => typeof x === 'string' && DOMAIN_RE.test(x.toLowerCase()))) fail('config', 'workspaceDomains ungültig');
-    const list = workspaceDomains.map((x) => x.toLowerCase());
+    // Array.from macht Lücken (new Array(1)) zu undefined, sonst übersprängen every/map sie.
+    const list = Array.from(workspaceDomains, (x) => (typeof x === 'string' ? x.toLowerCase() : null));
+    if (!list.length || !list.every((x) => x !== null && DOMAIN_RE.test(x))) fail('config', 'workspaceDomains ungültig');
     const dom = domainOf(mail);
     if (list.includes(dom) && hd !== dom) fail('hd', `Adresse auf @${dom} ohne Workspace-Konto`);
     if (hd !== null && hd !== dom) fail('hd', 'Workspace-Domain passt nicht zur Adresse');
