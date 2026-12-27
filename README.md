@@ -10,12 +10,12 @@ Prüfung des Claims `hd`. Dieses Paket prüft das ID-Token vollständig selbst, 
 `Authorization: Bearer` durchreicht.
 
 **Herkunft:** `src/index.js` ist `lib/google-id-token.js` aus dem privaten Repo `ArmagnacDE/shipping`, Commit
-`2bd771a3`, mit der Härtung unter „Änderungen gegenüber der Herkunft“. Die Historie bleibt dort.
+`2bd771a3`, mit der Härtung unter „Änderungen gegenüber der Herkunft“ und dem Neuen unter „Änderungen“. Die Historie bleibt dort.
 
 ## Einbinden (fester Tag)
 
 ```json
-"dependencies": { "google-id-token": "github:ArmagnacDE/google-id-token#v1.0.0" }
+"dependencies": { "google-id-token": "github:ArmagnacDE/google-id-token#v1.1.0" }
 ```
 
 ```js
@@ -44,12 +44,14 @@ try {
 
 | Export | Inhalt |
 |---|---|
-| `verifyGoogleIdToken(token, { keys, clientId, email, domain \| workspaceDomains, nowMs?, skewS? })` | Vollständige Prüfung (Signatur und Inhalt). Liefert `{ sub, email, hd }` (E-Mail klein, `hd` klein oder `null`), wirft `IdTokenError`. |
-| `checkClaims(claims, { clientId, email, domain \| workspaceDomains, nowMs?, skewS? })` | Nur der Inhalt, **ohne Signatur**. Für Tests und bereits geprüfte Inhalte, nie für eine Anmeldung. |
+| `verifyGoogleIdToken(token, { keys, clientId, email, domain \| workspaceDomains, allowedEmails?, nowMs?, skewS? })` | Vollständige Prüfung (Signatur und Inhalt). Liefert `{ sub, email, hd }` (E-Mail klein, `hd` klein oder `null`), mit `allowedEmails` dazu `listed`, wirft `IdTokenError`. |
+| `checkClaims(claims, { clientId, email, domain \| workspaceDomains, allowedEmails?, nowMs?, skewS? })` | Nur der Inhalt, **ohne Signatur**. Für Tests und bereits geprüfte Inhalte, nie für eine Anmeldung. |
 | `decodeIdToken(token)` | Zerlegt das Token ohne Prüfung: `{ header, claims, signingInput, signature }`; wirft `malformed`. |
 | `bearerToken(header)` | Token aus `Authorization: Bearer <token>`, sonst `null`. |
 | `createGoogleKeys({ fetch?, url?, clock?, minRefetchMs?, timeoutMs? })` | Googles Schlüssel (JWKS) mit Zwischenspeicher: `get(kid)`, `prime()`, `size`. |
 | `keysTtlMs(cacheControl)` | Speicherdauer aus `Cache-Control: max-age`, begrenzt auf 5 min bis 24 h, ohne Angabe 1 h. |
+| `EXTERN_EMAIL_RE` | Form eines Eintrags in `allowedEmails`: eine einzelne Adresse, klein, ohne Joker. Zum Prüfen einer Liste beim Einlesen. |
+| `onWorkspaceDomain(email, domain)` | `true`, wenn die Adresse auf der Domain oder einer ihrer Subdomains liegt. Solche Adressen gehören nicht auf die Liste. Prüft die Domain selbst nicht: Eine ungültige ergibt `false`. |
 | `IdTokenError` | Fehler mit festem `code`; der Text enthält nie das Token. |
 | `GOOGLE_ISSUERS`, `GOOGLE_JWKS_URL`, `MAX_TOKEN_LENGTH`, `DEFAULT_SKEW_S`, `KEYS_MIN_TTL_MS`, `KEYS_MAX_TTL_MS`, `KEYS_MAX_STALE_MS` | Konstanten. |
 
@@ -67,6 +69,23 @@ Die Domain gibt immer der Aufrufer vor; im Paket ist keine fest eingebaut. Sind 
 
 Ohne eine der beiden Regeln wirft die Prüfung `config`, ebenso bei ungültiger Domain, leerer oder ungültiger
 `workspaceDomains`-Liste, `nowMs` ohne endliche Zahl und `skewS` ohne endliche Zahl ≥ 0.
+
+### Einzelne Adressen außerhalb der Domain: `allowedEmails`
+
+```js
+const who = await verifyGoogleIdToken(token, { keys, clientId, email, domain: 'example.com', allowedEmails: ['freelancer@mail.example'] });
+// who.listed: true = über die Liste, false = Workspace-Konto der Domain (z. B. fürs Audit)
+```
+
+- Nur zusammen mit `domain`. Eine Adresse auf der Liste braucht kein `hd`; `email_verified` und die Gleichheit mit
+  `email` bleiben Pflicht, und trägt das Konto doch ein `hd`, muss es zur Domain der Adresse passen.
+- Verglichen wird die ganze Adresse (Groß-/Kleinschreibung im Token egal): Eine Adresse auf `gmail.com` gibt dieselbe auf `googlemail.com` nicht frei.
+- Für Adressen auf `domain` und ihren Subdomains wirkt die Liste nie: Auf `domain` braucht es das Workspace-Konto, Adressen auf
+  einer Subdomain werden immer abgewiesen (`hd`), auch mit eigenem `hd`.
+- Einträge sind einzelne, klein geschriebene Adressen. Joker, Domain-Einträge, Großschreibung, Lücken oder etwas anderes als
+  ein Array ergeben `config`. Eine leere Liste ist erlaubt: Dann kommen nur Workspace-Konten durch.
+- Das Feld `listed` gibt es nur, wenn `allowedEmails` gesetzt ist. Leer- und Steuerzeichen in der Token-Adresse
+  ergeben dann `email`.
 
 ### Test-Aussteller: `google-id-token/test-issuer`
 
@@ -92,13 +111,23 @@ Nach Googles Liste (https://developers.google.com/identity/openid-connect/openid
 | `iss` | genau `https://accounts.google.com` oder `accounts.google.com` |
 | `aud` = eigene Client-ID | strikte Gleichheit (keine Liste, kein Präfix, keine andere Schreibweise); `azp` allein genügt nicht |
 | `exp` nicht vorbei | sichere ganze Zahl (`Number.isSafeInteger`), abgelaufen erst nach der Toleranz `skewS` (Standard 60 s); dazu `iat` sichere ganze Zahl und höchstens `skewS` in der Zukunft |
-| `hd` bei Workspace-Beschränkung | s. hd-Regeln; dazu `sub` Pflicht, `email_verified === true` und Adresse = die vom Proxy gemeldete (`email`, Groß-/Kleinschreibung egal) |
+| `hd` bei Workspace-Beschränkung | s. hd-Regeln; dazu `sub` Pflicht, `email` nur aus ASCII-Zeichen, `email_verified === true` und Adresse = die vom Proxy gemeldete (`email`, Groß-/Kleinschreibung egal) |
 
 ## Versionierung
 
 SemVer-Tags `vX.Y.Z`. Nutzende Apps binden immer **einen festen Tag** ein, nie einen Bereich (`^1.0.0`), damit kein
 Lauf unbemerkt eine andere Prüfung bekommt; `package-lock.json` hält den Commit fest. Jede Änderung an einer Prüfung ist
 eine neue Version mit Review und wird in jeder App per PR (Tag-Wechsel) übernommen.
+
+## Änderungen
+
+v1.1.0 (gegenüber v1.0.0):
+
+- **Neu:** Option `allowedEmails` mit dem Ergebnisfeld `listed`, dazu die Exporte `EXTERN_EMAIL_RE` und
+  `onWorkspaceDomain` (aus `ArmagnacDE/shipping@c22f01d2`). Strenger als dort: Lücken in der Liste ergeben `config`.
+- **Geändert für alle:** Nicht-ASCII-Zeichen in der Token-Adresse ergeben `email`. Beim Kleinschreiben würde sonst z. B. das
+  Kelvin-Zeichen (U+212A) zu `k` und träfe eine fremde Adresse.
+- Sonst bleiben ohne `allowedEmails` Ergebnis und Fehlercodes wie in v1.0.0.
 
 ## Änderungen gegenüber der Herkunft
 
