@@ -1,4 +1,4 @@
-// Einzeln freigegebene Adressen (allowedEmails, v1.1.0). Vorlage: die S365-Tests aus ArmagnacDE/shipping@c22f01d2
+// Einzeln freigegebene Adressen (allowedEmails, v1.1.0). Vorlage: die Tests dazu aus ArmagnacDE/shipping@c22f01d2
 // (test/google-id-token.test.mjs), mit erfundenen Adressen auf reservierten Domains (*.example, example.com).
 // Dazu: Was ohne allowedEmails gilt, bleibt wie in v1.0.0, einzige Ausnahme ist die Ablehnung von Nicht-ASCII.
 
@@ -92,12 +92,14 @@ test('ohne allowedEmails: Ergebnis und Fehlercode wie v1.0.0 (kein listed, ASCII
   const spaced = 'a b@example.com';
   assert.equal((await verifyGoogleIdToken(tok({ email: spaced }), opts({ email: spaced }))).email, spaced);
   await code(verifyGoogleIdToken(tok({ email: `${TEST_EMAIL} ` }), opts()), 'email-mismatch');
+  for (const c of ['\x00', '\t', '\x7f']) assert.equal((await verifyGoogleIdToken(tok({ email: `a${c}b@example.com` }), opts({ email: `a${c}b@example.com` }))).email, `a${c}b@example.com`);
 });
 
 test('mit allowedEmails: E-Mail im Token nur aus sichtbaren ASCII-Zeichen (Regel der Vorlage)', async () => {
   const spaced = 'a b@example.com';
   await code(verifyGoogleIdToken(tok({ email: spaced }), opts({ email: spaced, allowedEmails: [] })), 'email');
   await code(verifyGoogleIdToken(tok({ email: `${TEST_EMAIL} ` }), opts({ allowedEmails: [] })), 'email');
+  for (const c of ['\x00', '\t', '\x7f']) await code(verifyGoogleIdToken(tok({ email: `a${c}b@example.com` }), opts({ email: `a${c}b@example.com`, allowedEmails: [] })), 'email');
 });
 
 test('EXTERN_EMAIL_RE: nur eine einzelne, klein geschriebene Adresse', () => {

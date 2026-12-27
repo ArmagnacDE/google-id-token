@@ -80,7 +80,8 @@ const who = await verifyGoogleIdToken(token, { keys, clientId, email, domain: 'e
 - Nur zusammen mit `domain`. Eine Adresse auf der Liste braucht kein `hd`; `email_verified` und die Gleichheit mit
   `email` bleiben Pflicht, und trägt das Konto doch ein `hd`, muss es zur Domain der Adresse passen.
 - Verglichen wird die ganze Adresse (Groß-/Kleinschreibung im Token egal): `x@gmail.com` gibt `x@googlemail.com` nicht frei.
-- Adressen auf `domain` und ihren Subdomains brauchen immer das Workspace-Konto, auch wenn sie auf der Liste stehen.
+- Für Adressen auf `domain` und ihren Subdomains wirkt die Liste nie: Auf `domain` braucht es das Workspace-Konto, Adressen auf
+  einer Subdomain werden immer abgewiesen (`hd`), auch mit eigenem `hd`.
 - Einträge sind einzelne, klein geschriebene Adressen. Joker, Domain-Einträge, Großschreibung, Lücken oder etwas anderes als
   ein Array ergeben `config`. Eine leere Liste ist erlaubt: Dann kommen nur Workspace-Konten durch.
 - Das Feld `listed` gibt es nur, wenn `allowedEmails` gesetzt ist. Leer- und Steuerzeichen in der Token-Adresse
