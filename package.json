@@ -1,6 +1,6 @@
 {
   "name": "google-id-token",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Google-ID-Tokens prüfen ohne Fremd-Abhängigkeiten: Signatur gegen Googles Schlüssel (JWKS), iss, aud, exp/iat, E-Mail und hd-Regel für Workspace-Domains; dazu ein Test-Aussteller mit echten RS256-Signaturen.",
   "type": "module",
