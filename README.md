@@ -51,7 +51,7 @@ try {
 | `createGoogleKeys({ fetch?, url?, clock?, minRefetchMs?, timeoutMs? })` | Googles Schlüssel (JWKS) mit Zwischenspeicher: `get(kid)`, `prime()`, `size`. |
 | `keysTtlMs(cacheControl)` | Speicherdauer aus `Cache-Control: max-age`, begrenzt auf 5 min bis 24 h, ohne Angabe 1 h. |
 | `EXTERN_EMAIL_RE` | Form eines Eintrags in `allowedEmails`: eine einzelne Adresse, klein, ohne Joker. Zum Prüfen einer Liste beim Einlesen. |
-| `onWorkspaceDomain(email, domain)` | `true`, wenn die Adresse auf der Domain oder einer ihrer Subdomains liegt. Solche Adressen gehören nicht auf die Liste. |
+| `onWorkspaceDomain(email, domain)` | `true`, wenn die Adresse auf der Domain oder einer ihrer Subdomains liegt. Solche Adressen gehören nicht auf die Liste. Prüft die Domain selbst nicht: Eine ungültige ergibt `false`. |
 | `IdTokenError` | Fehler mit festem `code`; der Text enthält nie das Token. |
 | `GOOGLE_ISSUERS`, `GOOGLE_JWKS_URL`, `MAX_TOKEN_LENGTH`, `DEFAULT_SKEW_S`, `KEYS_MIN_TTL_MS`, `KEYS_MAX_TTL_MS`, `KEYS_MAX_STALE_MS` | Konstanten. |
 
@@ -79,7 +79,7 @@ const who = await verifyGoogleIdToken(token, { keys, clientId, email, domain: 'e
 
 - Nur zusammen mit `domain`. Eine Adresse auf der Liste braucht kein `hd`; `email_verified` und die Gleichheit mit
   `email` bleiben Pflicht, und trägt das Konto doch ein `hd`, muss es zur Domain der Adresse passen.
-- Verglichen wird die ganze Adresse (Groß-/Kleinschreibung im Token egal): `x@gmail.com` gibt `x@googlemail.com` nicht frei.
+- Verglichen wird die ganze Adresse (Groß-/Kleinschreibung im Token egal): Eine Adresse auf `gmail.com` gibt dieselbe auf `googlemail.com` nicht frei.
 - Für Adressen auf `domain` und ihren Subdomains wirkt die Liste nie: Auf `domain` braucht es das Workspace-Konto, Adressen auf
   einer Subdomain werden immer abgewiesen (`hd`), auch mit eigenem `hd`.
 - Einträge sind einzelne, klein geschriebene Adressen. Joker, Domain-Einträge, Großschreibung, Lücken oder etwas anderes als
